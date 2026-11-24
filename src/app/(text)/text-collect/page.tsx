@@ -29,8 +29,8 @@ export default function TextCollect(props: TextCollectProps) {
 	const [intersection, setIntersection] = useState("")
 	const [intersectionCount, setIntersectionCount] = useState(0)
 
-	const [difference, setDifference] = useState("")
-	const [differenceCount, setDifferenceCount] = useState(0)
+	const [onlyA, setOnlyA] = useState<string[]>([])
+	const [onlyB, setOnlyB] = useState<string[]>([])
 
 	const calculate = () => {
 		const setA = new Set<string>(listA)
@@ -38,13 +38,16 @@ export default function TextCollect(props: TextCollectProps) {
 		const union = new Set<string>([...listA, ...listB])
 
 		const intersection = new Set<string>()
-		const difference = new Set<string>()
+		const uniqueToA: string[] = []
+		const uniqueToB: string[] = []
 
 		for (const item of union) {
-			if (setA.has(item) && setB.has(item)) {
-				intersection.add(item)
+			if (!setB.has(item)) {
+				uniqueToA.push(item)
+			} else if (!setA.has(item)) {
+				uniqueToB.push(item)
 			} else {
-				difference.add(item)
+				intersection.add(item)
 			}
 		}
 
@@ -54,8 +57,8 @@ export default function TextCollect(props: TextCollectProps) {
 		setIntersection([...intersection].join("\n"))
 		setIntersectionCount(intersection.size)
 
-		setDifference([...difference].join("\n"))
-		setDifferenceCount(difference.size)
+		setOnlyA(uniqueToA)
+		setOnlyB(uniqueToB)
 	}
 
 	return (
@@ -104,9 +107,25 @@ export default function TextCollect(props: TextCollectProps) {
 					/>
 					<InputText
 						name="difference"
-						label={`差集（${differenceCount} 行）`}
+						label={`对称差集（${onlyA.length + onlyB.length} 行）`}
 						multiline={10}
-						value={difference}
+						value={[...onlyA, ...onlyB].join("\n")}
+						readonly
+					/>
+				</div>
+				<div className="flex gap-4">
+					<InputText
+						name="onlyA"
+						label={`仅文本一有（${onlyA.length} 行）`}
+						multiline={10}
+						value={onlyA.join("\n")}
+						readonly
+					/>
+					<InputText
+						name="onlyB"
+						label={`仅文本二有（${onlyB.length} 行）`}
+						multiline={10}
+						value={onlyB.join("\n")}
 						readonly
 					/>
 				</div>
