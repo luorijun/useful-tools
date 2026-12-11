@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer"
-import * as z from "zod/v4"
+import * as z from "zod"
 import {
 	type AnyToolDefinition,
 	defineTool,
@@ -40,6 +40,7 @@ export const devTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "json/format",
 		group: "dev",
+		title: "JSON 格式化",
 		summary: "Validate, format, minify, or sort keys in a JSON document",
 		primaryInput: "input",
 		outputType: "text",
@@ -82,6 +83,7 @@ export const devTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "jwt/decode",
 		group: "dev",
+		title: "JWT 解析",
 		summary: "Decode JWT header, payload, and expiration without verification",
 		notes: [
 			"Does NOT verify cryptographic signatures; never trust claims without verifying the signature.",
@@ -143,6 +145,7 @@ export const devTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "url/parse",
 		group: "dev",
+		title: "URL 解析",
 		summary: "Parse a URL into components and structured query parameters",
 		primaryInput: "input",
 		outputType: "json",
@@ -194,6 +197,7 @@ export const devTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "url/to-regex",
 		group: "dev",
+		title: "URL 转正则",
 		summary:
 			"Convert a URL or path pattern with * / ** / :param placeholders into a RegExp",
 		primaryInput: "input",
@@ -251,6 +255,7 @@ export const devTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "regex/match",
 		group: "dev",
+		title: "正则匹配",
 		summary: "Run a regular expression against text and extract capture groups",
 		primaryInput: "input",
 		outputType: "json",

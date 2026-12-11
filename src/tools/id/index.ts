@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto"
-import * as z from "zod/v4"
+import * as z from "zod"
 import { type AnyToolDefinition, defineTool } from "@/tools/types"
 
 const CHARSETS = {
@@ -30,6 +30,7 @@ export const idTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "id/uuid",
 		group: "id",
+		title: "UUID 生成",
 		summary: "Generate one or more UUID v4 or v7 identifiers",
 		outputType: "text",
 		inputSchema: z.object({
@@ -67,6 +68,7 @@ export const idTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "id/random",
 		group: "id",
+		title: "随机字符串",
 		summary: "Generate cryptographically random strings",
 		outputType: "text",
 		inputSchema: z.object({

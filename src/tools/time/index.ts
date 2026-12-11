@@ -1,5 +1,5 @@
 import { format as formatDateFns, parse as parseDateFns } from "date-fns"
-import * as z from "zod/v4"
+import * as z from "zod"
 import {
 	type AnyToolDefinition,
 	defineTool,
@@ -260,6 +260,7 @@ export const timeTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "time/now",
 		group: "time",
+		title: "当前时间",
 		summary: "Get the current time in a given format and time zone",
 		outputType: "text",
 		inputSchema: z.object({
@@ -268,11 +269,23 @@ export const timeTools: AnyToolDefinition[] = [
 				.default("iso")
 				.describe(
 					"Output format: iso, unix, unix_ms, or date-fns pattern (e.g. yyyy-MM-dd HH:mm:ss)",
-				),
+				)
+				.meta({
+					examples: ["iso", "unix", "unix_ms", "yyyy-MM-dd HH:mm:ss"],
+				}),
 			tz: z
 				.string()
 				.default("UTC")
-				.describe("IANA time zone name (e.g. UTC, Asia/Shanghai)"),
+				.describe("IANA time zone name (e.g. UTC, Asia/Shanghai)")
+				.meta({
+					examples: [
+						"UTC",
+						"Asia/Shanghai",
+						"America/New_York",
+						"Europe/London",
+						"Asia/Tokyo",
+					],
+				}),
 		}),
 		examples: [
 			{
@@ -290,6 +303,7 @@ export const timeTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "time/convert",
 		group: "time",
+		title: "时间格式转换",
 		summary: "Convert one or more timestamps/date strings between formats",
 		primaryInput: "input",
 		outputType: "text",
@@ -302,15 +316,42 @@ export const timeTools: AnyToolDefinition[] = [
 				.default("auto")
 				.describe(
 					"Input format: auto, unix, unix_ms, or date-fns pattern (e.g. yyyy-MM-dd HH:mm:ss)",
-				),
+				)
+				.meta({
+					examples: [
+						"auto",
+						"unix",
+						"unix_ms",
+						"yyyy-MM-dd HH:mm:ss",
+						"yyyy/MM/dd HH:mm:ss",
+					],
+				}),
 			to: z
 				.string()
 				.default("iso")
-				.describe("Output format: iso, unix, unix_ms, or date-fns pattern"),
+				.describe("Output format: iso, unix, unix_ms, or date-fns pattern")
+				.meta({
+					examples: [
+						"iso",
+						"unix",
+						"unix_ms",
+						"yyyy-MM-dd HH:mm:ss",
+						"yyyy/MM/dd HH:mm:ss",
+					],
+				}),
 			tz: z
 				.string()
 				.default("UTC")
-				.describe("IANA time zone for parsing naive inputs and formatting"),
+				.describe("IANA time zone for parsing naive inputs and formatting")
+				.meta({
+					examples: [
+						"UTC",
+						"Asia/Shanghai",
+						"America/New_York",
+						"Europe/London",
+						"Asia/Tokyo",
+					],
+				}),
 		}),
 		examples: [
 			{
@@ -338,6 +379,7 @@ export const timeTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "time/diff",
 		group: "time",
+		title: "时间差计算",
 		summary: "Calculate the elapsed duration between two timestamps",
 		outputType: "json",
 		inputSchema: z.object({

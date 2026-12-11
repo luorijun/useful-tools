@@ -1,5 +1,5 @@
 import { Buffer, isUtf8 } from "node:buffer"
-import * as z from "zod/v4"
+import * as z from "zod"
 import {
 	type AnyToolDefinition,
 	defineTool,
@@ -107,6 +107,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base64/encode",
 		group: "codec",
+		title: "Base64 编码",
 		summary: "Encode UTF-8 text to Base64 or Base64URL",
 		primaryInput: "input",
 		outputType: "text",
@@ -144,6 +145,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base64/decode",
 		group: "codec",
+		title: "Base64 解码",
 		summary: "Decode Base64 or Base64URL into UTF-8 text",
 		primaryInput: "input",
 		outputType: "text",
@@ -181,6 +183,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/url/encode",
 		group: "codec",
+		title: "URL 编码",
 		summary: "Percent-encode a URL or URI component",
 		primaryInput: "input",
 		outputType: "text",
@@ -210,6 +213,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/url/decode",
 		group: "codec",
+		title: "URL 解码",
 		summary: "Decode a percent-encoded URL or URI component",
 		primaryInput: "input",
 		outputType: "text",
@@ -239,6 +243,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/html/encode",
 		group: "codec",
+		title: "HTML 编码",
 		summary: "Escape special HTML characters into entities",
 		primaryInput: "input",
 		outputType: "text",
@@ -259,6 +264,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/html/decode",
 		group: "codec",
+		title: "HTML 解码",
 		summary: "Decode common HTML named and numeric entities",
 		primaryInput: "input",
 		outputType: "text",
@@ -287,6 +293,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/hex/encode",
 		group: "codec",
+		title: "Hex 编码",
 		summary: "Encode UTF-8 text into hexadecimal bytes",
 		primaryInput: "input",
 		outputType: "text",
@@ -313,6 +320,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/hex/decode",
 		group: "codec",
+		title: "Hex 解码",
 		summary: "Decode hexadecimal bytes into UTF-8 text",
 		primaryInput: "input",
 		outputType: "text",
@@ -342,6 +350,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base32/encode",
 		group: "codec",
+		title: "Base32 编码",
 		summary: "Encode UTF-8 text to RFC 4648 Base32",
 		primaryInput: "input",
 		outputType: "text",
@@ -387,6 +396,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base32/decode",
 		group: "codec",
+		title: "Base32 解码",
 		summary: "Decode RFC 4648 Base32 into UTF-8 text",
 		primaryInput: "input",
 		outputType: "text",
@@ -443,6 +453,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base58/encode",
 		group: "codec",
+		title: "Base58 编码",
 		summary: "Encode UTF-8 text to Bitcoin Base58",
 		primaryInput: "input",
 		outputType: "text",
@@ -463,6 +474,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base58/decode",
 		group: "codec",
+		title: "Base58 解码",
 		summary: "Decode Bitcoin Base58 into UTF-8 text",
 		primaryInput: "input",
 		outputType: "text",
@@ -488,6 +500,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base62/encode",
 		group: "codec",
+		title: "Base62 编码",
 		summary: "Encode UTF-8 text to Base62 (0-9A-Za-z)",
 		primaryInput: "input",
 		outputType: "text",
@@ -508,6 +521,7 @@ export const codecTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "codec/base62/decode",
 		group: "codec",
+		title: "Base62 解码",
 		summary: "Decode Base62 (0-9A-Za-z) into UTF-8 text",
 		primaryInput: "input",
 		outputType: "text",

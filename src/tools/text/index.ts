@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer"
-import * as z from "zod/v4"
+import * as z from "zod"
 import {
 	type AnyToolDefinition,
 	defineTool,
@@ -58,6 +58,7 @@ export const textTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "text/set",
 		group: "text",
+		title: "集合运算",
 		summary:
 			"Compute union, intersection, and set differences on two item lists",
 		notes: [
@@ -159,6 +160,7 @@ export const textTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "text/join",
 		group: "text",
+		title: "文本合并",
 		summary: "Wrap and join multiple lines with a separator and quotes",
 		primaryInput: "input",
 		outputType: "text",
@@ -169,11 +171,13 @@ export const textTools: AnyToolDefinition[] = [
 			separator: z
 				.string()
 				.default(",")
-				.describe("Separator inserted between items"),
+				.describe("Separator inserted between items")
+				.meta({ examples: [",", ", ", "\n", " | ", ";"] }),
 			quote: z
 				.string()
 				.default("")
-				.describe("Wrapper string prepended and appended to each item"),
+				.describe("Wrapper string prepended and appended to each item")
+				.meta({ examples: ["", "'", '"', "`"] }),
 			trim: z
 				.boolean()
 				.default(true)
@@ -199,6 +203,7 @@ export const textTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "text/case",
 		group: "text",
+		title: "命名风格转换",
 		summary: "Convert text between common identifier naming styles",
 		primaryInput: "input",
 		outputType: "text",
@@ -233,6 +238,7 @@ export const textTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "text/stats",
 		group: "text",
+		title: "文本统计",
 		summary:
 			"Count characters, UTF-16 code units, UTF-8 bytes, lines, and words",
 		primaryInput: "input",

@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer"
 import { createHash, createHmac } from "node:crypto"
 import { compare, hash } from "bcrypt"
-import * as z from "zod/v4"
+import * as z from "zod"
 import { type AnyToolDefinition, defineTool } from "@/tools/types"
 
 const BCRYPT_MAX_BYTES = 72
@@ -17,13 +17,13 @@ export const hashTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "hash/bcrypt",
 		group: "hash",
+		title: "Bcrypt 哈希",
 		summary: "Generate a bcrypt password hash",
 		notes: [
 			`Input is limited to ${BCRYPT_MAX_BYTES} UTF-8 bytes (bcrypt truncation limit).`,
 			"Prefer POST (application/json or text/plain) for passwords so they are not logged in URLs.",
 		],
 		primaryInput: "input",
-		maxBodyBytes: BCRYPT_MAX_BYTES,
 		outputType: "text",
 		inputSchema: z.object({
 			input: bcryptInputSchema.describe(
@@ -49,13 +49,13 @@ export const hashTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "hash/bcrypt/verify",
 		group: "hash",
+		title: "Bcrypt 校验",
 		summary: "Verify plain text against a bcrypt hash",
 		notes: [
 			`Input is limited to ${BCRYPT_MAX_BYTES} UTF-8 bytes.`,
 			"Prefer POST with application/json so neither plaintext nor hash appears in URLs.",
 		],
 		primaryInput: "input",
-		maxBodyBytes: BCRYPT_MAX_BYTES,
 		outputType: "json",
 		inputSchema: z.object({
 			input: bcryptInputSchema.describe(
@@ -81,6 +81,7 @@ export const hashTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "hash/digest",
 		group: "hash",
+		title: "摘要哈希",
 		summary: "Compute a cryptographic digest of UTF-8 text",
 		primaryInput: "input",
 		outputType: "text",
@@ -110,6 +111,7 @@ export const hashTools: AnyToolDefinition[] = [
 	defineTool({
 		id: "hash/hmac",
 		group: "hash",
+		title: "HMAC 签名",
 		summary: "Compute an HMAC signature for UTF-8 text",
 		notes: [
 			"Prefer POST with application/json so secret keys do not appear in query strings.",

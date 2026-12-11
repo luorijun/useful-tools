@@ -1,14 +1,23 @@
-import * as z from "zod/v4"
+import * as z from "zod"
 
 export type ToolGroup = "hash" | "codec" | "id" | "time" | "text" | "dev"
 
+export const TOOL_GROUP_ORDER: readonly ToolGroup[] = [
+	"hash",
+	"codec",
+	"id",
+	"time",
+	"text",
+	"dev",
+]
+
 export const TOOL_GROUP_LABELS: Record<ToolGroup, string> = {
-	hash: "Hash & HMAC",
-	codec: "Codec",
-	id: "ID & Random",
-	time: "Time",
-	text: "Text",
-	dev: "Developer",
+	hash: "哈希与签名",
+	codec: "编码转换",
+	id: "标识与随机",
+	time: "时间",
+	text: "文本处理",
+	dev: "开发工具",
 }
 
 export type ToolOutputType = "text" | "json"
@@ -35,11 +44,11 @@ export interface ToolExample {
 export interface AnyToolDefinition {
 	id: string
 	group: ToolGroup
+	title: string
 	summary: string
 	notes?: string[]
 	inputSchema: z.ZodObject<z.ZodRawShape>
 	primaryInput?: string
-	maxBodyBytes?: number
 	outputType: ToolOutputType
 	examples: ToolExample[]
 	execute: (input: Record<string, unknown>) => Promise<unknown> | unknown
@@ -48,11 +57,11 @@ export interface AnyToolDefinition {
 interface BaseToolConfig<TSchema extends z.ZodObject<z.ZodRawShape>> {
 	id: string
 	group: ToolGroup
+	title: string
 	summary: string
 	notes?: string[]
 	inputSchema: TSchema
 	primaryInput?: keyof z.input<TSchema> & string
-	maxBodyBytes?: number
 	examples: ToolExample[]
 }
 
