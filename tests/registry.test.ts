@@ -20,8 +20,8 @@ const RESERVED_ROOT_SEGMENTS = new Set([
 ])
 
 describe("tool registry integrity", () => {
-	it("registers 32 tools with unique valid root paths and titles", () => {
-		assert.equal(tools.length, 32)
+	it("registers 29 tools with unique valid root paths and titles", () => {
+		assert.equal(tools.length, 29)
 		const seen = new Set<string>()
 		for (const tool of tools) {
 			assert.match(tool.id, /^[a-z0-9-]+(\/[a-z0-9-]+)*$/)
@@ -154,7 +154,7 @@ describe("generated documentation", () => {
 		assert.ok(index.includes(`${origin}/openapi.json`))
 		assert.equal(index.includes("/api/"), false)
 		assert.equal(index.includes("?help"), false)
-		assert.ok(index.includes("/hash/bcrypt/help"))
+		assert.ok(index.includes("/hash/digest/help"))
 		assert.equal(full.includes("/api/"), false)
 		for (const tool of tools) {
 			assert.ok(

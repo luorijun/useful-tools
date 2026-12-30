@@ -88,8 +88,8 @@ describe("HTTP protocol and middleware dispatch", () => {
 	})
 
 	it("rejects malformed scalar query params cleanly with 400 JSON", async () => {
-		const { response: emptyInt } = await dispatch("/hash/bcrypt", {
-			search: "input=hello&rounds=",
+		const { response: emptyInt } = await dispatch("/id/uuid", {
+			search: "count=",
 		})
 		assert.equal(emptyInt.status, 400)
 		const emptyJson = (await emptyInt.json()) as {
@@ -98,12 +98,12 @@ describe("HTTP protocol and middleware dispatch", () => {
 			docs: string
 			page: string
 		}
-		assert.equal(emptyJson.issues[0].field, "rounds")
-		assert.equal(emptyJson.docs, "/hash/bcrypt/help")
-		assert.equal(emptyJson.page, "/hash/bcrypt/page")
+		assert.equal(emptyJson.issues[0].field, "count")
+		assert.equal(emptyJson.docs, "/id/uuid/help")
+		assert.equal(emptyJson.page, "/id/uuid/page")
 
-		const { response: badInt } = await dispatch("/hash/bcrypt", {
-			search: "input=hello&rounds=abc",
+		const { response: badInt } = await dispatch("/id/uuid", {
+			search: "count=abc",
 		})
 		assert.equal(badInt.status, 400)
 
@@ -153,19 +153,19 @@ describe("HTTP protocol and middleware dispatch", () => {
 	})
 
 	it("supports POST text/plain and enforces byte limits and UTF-8 validation", async () => {
-		const { response: res } = await dispatch("/hash/bcrypt", {
+		const { response: res } = await dispatch("/hash/digest", {
 			method: "POST",
-			search: "rounds=4",
+			search: "algo=md5",
 			headers: { "Content-Type": "text/plain" },
-			body: "secret-pass",
+			body: "hello",
 		})
 		assert.equal(res.status, 200)
-		assert.match(await res.text(), /^\$2[aby]\$04\$/)
+		assert.equal(await res.text(), "5d41402abc4b2a76b9719d911017c592")
 
-		const { response: tooLong } = await dispatch("/hash/bcrypt", {
+		const { response: tooLong } = await dispatch("/codec/base58/encode", {
 			method: "POST",
 			headers: { "Content-Type": "text/plain" },
-			body: "a".repeat(73),
+			body: "a".repeat(513),
 		})
 		assert.equal(tooLong.status, 400)
 		const tooLongJson = (await tooLong.json()) as {
@@ -230,7 +230,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 
 	it("serves /<id>/help as Markdown and enforces 400 when required params are missing", async () => {
 		const { response: helpText, ssrCalled } = await dispatch(
-			"/hash/bcrypt/help",
+			"/hash/hmac/help",
 			{
 				headers: { Accept: "application/json" },
 			},
@@ -243,28 +243,28 @@ describe("HTTP protocol and middleware dispatch", () => {
 		)
 		assert.equal(helpText.headers.get("cache-control"), null)
 		const md = await helpText.text()
-		assert.ok(md.includes("# /hash/bcrypt"))
-		assert.ok(md.includes("rounds"))
+		assert.ok(md.includes("# /hash/hmac"))
+		assert.ok(md.includes("algo"))
 
-		const { response: postHelp } = await dispatch("/hash/bcrypt/help", {
+		const { response: postHelp } = await dispatch("/hash/hmac/help", {
 			method: "POST",
 		})
 		assert.equal(postHelp.status, 405)
 		assert.equal(postHelp.headers.get("allow"), "GET, HEAD, OPTIONS")
 		assert.equal(
 			((await postHelp.json()) as { docs: string }).docs,
-			"/hash/bcrypt/help",
+			"/hash/hmac/help",
 		)
 
-		const { response: unknownHelp } = await dispatch("/hash/bcryp/help")
+		const { response: unknownHelp } = await dispatch("/hash/diges/help")
 		assert.equal(unknownHelp.status, 404)
 		assert.ok(
 			((await unknownHelp.json()) as { hint: string }).hint.includes(
-				"hash/bcrypt",
+				"hash/digest",
 			),
 		)
 
-		const { response: queryHelpRes } = await dispatch("/hash/bcrypt", {
+		const { response: queryHelpRes } = await dispatch("/hash/digest", {
 			search: "help",
 		})
 		assert.equal(queryHelpRes.status, 400)
@@ -274,8 +274,8 @@ describe("HTTP protocol and middleware dispatch", () => {
 			page: string
 		}
 		assert.equal(err.issues[0].field, "input")
-		assert.equal(err.docs, "/hash/bcrypt/help")
-		assert.equal(err.page, "/hash/bcrypt/page")
+		assert.equal(err.docs, "/hash/digest/help")
+		assert.equal(err.page, "/hash/digest/page")
 	})
 
 	it("serves discovery documents at root paths", async () => {
@@ -323,7 +323,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 		assert.equal(homeData.groups.length, 6)
 		assert.equal(
 			homeData.groups.reduce((sum, g) => sum + g.items.length, 0),
-			32,
+			29,
 		)
 
 		const toolPage = await dispatch("/text/set/page")
@@ -341,7 +341,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 		assert.ok(toolData.meta.fields.length > 0)
 		assert.ok(toolData.meta.examples.length > 0)
 
-		const notFoundPage = await dispatch("/hash/bcryp/page")
+		const notFoundPage = await dispatch("/hash/diges/page")
 		assert.equal(notFoundPage.ssrCalled, true)
 		assert.equal(notFoundPage.response.status, 404)
 		assert.equal(notFoundPage.response.headers.get("cache-control"), null)
@@ -351,16 +351,16 @@ describe("HTTP protocol and middleware dispatch", () => {
 		>
 		assert.equal(nfData.kind, "not-found")
 		assert.equal(nfData.title, "页面未找到 - Useful Tools")
-		assert.ok(nfData.similar.includes("hash/bcrypt"))
+		assert.ok(nfData.similar.includes("hash/digest"))
 
-		const notFoundApi = await dispatch("/hash/bcryp")
+		const notFoundApi = await dispatch("/hash/diges")
 		assert.equal(notFoundApi.ssrCalled, false)
 		assert.equal(notFoundApi.response.status, 404)
 		const body = (await notFoundApi.response.json()) as {
 			hint: string
 			docs: string
 		}
-		assert.ok(body.hint.includes("hash/bcrypt"))
+		assert.ok(body.hint.includes("hash/digest"))
 		assert.equal(body.docs, "/llms.txt")
 
 		const unknownSolid = await dispatch("/__solid/unknown")

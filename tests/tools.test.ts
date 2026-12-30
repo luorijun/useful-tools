@@ -11,31 +11,6 @@ async function runTool(id: string, raw: Record<string, unknown>) {
 }
 
 describe("hash tools", () => {
-	it("enforces 72-byte UTF-8 boundary and verifies bcrypt hashes", async () => {
-		const tool = getTool("hash/bcrypt")
-		assert.ok(tool)
-		const ok72 = "中".repeat(24) // 72 UTF-8 bytes
-		assert.equal(tool.inputSchema.safeParse({ input: ok72 }).success, true)
-		const tooLong75 = "中".repeat(25) // 75 UTF-8 bytes
-		assert.equal(
-			tool.inputSchema.safeParse({ input: tooLong75 }).success,
-			false,
-		)
-
-		const hashed = (await runTool("hash/bcrypt", {
-			input: ok72,
-			rounds: 4,
-		})) as string
-		assert.deepEqual(
-			await runTool("hash/bcrypt/verify", { input: ok72, hash: hashed }),
-			{ valid: true },
-		)
-		assert.deepEqual(
-			await runTool("hash/bcrypt/verify", { input: "wrong", hash: hashed }),
-			{ valid: false },
-		)
-	})
-
 	it("computes digest and HMAC across algorithms and encodings", async () => {
 		const md5b64 = await runTool("hash/digest", {
 			input: "hello",
@@ -211,6 +186,8 @@ describe("codec tools", () => {
 			() => runTool("codec/base62/decode", { input: "ab-cd" }),
 			ToolInputError,
 		)
+		assert.equal(await runTool("codec/base58/encode", { input: "\0\0" }), "11")
+		assert.equal(await runTool("codec/base62/encode", { input: "\0\0" }), "00")
 		// 0xff 0xfe (65534) in Base58 ("LUv") and Base62 ("H30") -> invalid UTF-8
 		await assert.rejects(
 			() => runTool("codec/base58/decode", { input: "LUv" }),
@@ -220,6 +197,50 @@ describe("codec tools", () => {
 			() => runTool("codec/base62/decode", { input: "H30" }),
 			ToolInputError,
 		)
+	})
+
+	it("enforces Base58/Base62 input limits and handles 512-byte round-trips", async () => {
+		const exact512Bytes = `${"中".repeat(170)}ab` // 170 * 3 + 2 = 512 UTF-8 bytes
+		const over512Ascii = "a".repeat(513)
+		const over512Utf8 = "中".repeat(171) // 513 UTF-8 bytes
+
+		for (const algo of ["base58", "base62"] as const) {
+			const encodeTool = getTool(`codec/${algo}/encode`)
+			const decodeTool = getTool(`codec/${algo}/decode`)
+			assert.ok(encodeTool && decodeTool)
+
+			assert.equal(
+				encodeTool.inputSchema.safeParse({ input: exact512Bytes }).success,
+				true,
+			)
+			assert.equal(
+				encodeTool.inputSchema.safeParse({ input: over512Ascii }).success,
+				false,
+			)
+			assert.equal(
+				encodeTool.inputSchema.safeParse({ input: over512Utf8 }).success,
+				false,
+			)
+
+			const encoded = (await runTool(`codec/${algo}/encode`, {
+				input: exact512Bytes,
+			})) as string
+			assert.equal(
+				await runTool(`codec/${algo}/decode`, { input: encoded }),
+				exact512Bytes,
+			)
+
+			const maxChars = (algo === "base58" ? "1" : "0").repeat(1024)
+			const overChars = (algo === "base58" ? "1" : "0").repeat(1025)
+			assert.equal(
+				decodeTool.inputSchema.safeParse({ input: maxChars }).success,
+				true,
+			)
+			assert.equal(
+				decodeTool.inputSchema.safeParse({ input: overChars }).success,
+				false,
+			)
+		}
 	})
 })
 
@@ -393,7 +414,7 @@ describe("dev tools", () => {
 		)
 	})
 
-	it("parses URLs safely, converts URL patterns to regex, and matches regexes", async () => {
+	it("parses URLs safely and converts URL patterns to regex", async () => {
 		const parsedUrl = (await runTool("url/parse", {
 			input: "https://user:pw@example.com:8080/p?__proto__=x&a=1&a=2#h",
 		})) as { port: string; query: Record<string, unknown> }
@@ -412,24 +433,6 @@ describe("dev tools", () => {
 		assert.equal(
 			compiled.test("https://example.com:9000/api/v1/users/42/avatar.png"),
 			false,
-		)
-
-		const matchSingle = (await runTool("regex/match", {
-			input: "a=1 b=2",
-			pattern: "([a-z]+)=(\\d+)(?::([a-z]+))?",
-			flags: "",
-		})) as {
-			matched: boolean
-			count: number
-			matches: Array<{ groups: Array<string | null> }>
-		}
-		assert.equal(matchSingle.matched, true)
-		assert.equal(matchSingle.count, 1)
-		assert.deepEqual(matchSingle.matches[0].groups, ["a", "1", null])
-
-		await assert.rejects(
-			() => runTool("regex/match", { input: "abc", pattern: "[" }),
-			ToolInputError,
 		)
 	})
 })

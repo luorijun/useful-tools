@@ -1,83 +1,8 @@
-import { Buffer } from "node:buffer"
 import { createHash, createHmac } from "node:crypto"
-import { compare, hash } from "bcrypt"
 import * as z from "zod"
 import { type AnyToolDefinition, defineTool } from "@/tools/types"
 
-const BCRYPT_MAX_BYTES = 72
-
-const bcryptInputSchema = z
-	.string()
-	.refine(
-		value => Buffer.byteLength(value, "utf8") <= BCRYPT_MAX_BYTES,
-		`Must be at most ${BCRYPT_MAX_BYTES} UTF-8 bytes`,
-	)
-
 export const hashTools: AnyToolDefinition[] = [
-	defineTool({
-		id: "hash/bcrypt",
-		group: "hash",
-		title: "Bcrypt 哈希",
-		summary: "Generate a bcrypt password hash",
-		notes: [
-			`Input is limited to ${BCRYPT_MAX_BYTES} UTF-8 bytes (bcrypt truncation limit).`,
-			"Prefer POST (application/json or text/plain) for passwords so they are not logged in URLs.",
-		],
-		primaryInput: "input",
-		outputType: "text",
-		inputSchema: z.object({
-			input: bcryptInputSchema.describe(
-				`Plain text to hash (max ${BCRYPT_MAX_BYTES} UTF-8 bytes)`,
-			),
-			rounds: z
-				.number()
-				.int()
-				.min(4)
-				.max(12)
-				.default(10)
-				.describe("Bcrypt cost factor (4-12)"),
-		}),
-		examples: [
-			{
-				description: "Hash a string with cost factor 4",
-				params: { input: "hello", rounds: 4 },
-			},
-		],
-		execute: async ({ input, rounds }) => hash(input, rounds),
-	}),
-
-	defineTool({
-		id: "hash/bcrypt/verify",
-		group: "hash",
-		title: "Bcrypt 校验",
-		summary: "Verify plain text against a bcrypt hash",
-		notes: [
-			`Input is limited to ${BCRYPT_MAX_BYTES} UTF-8 bytes.`,
-			"Prefer POST with application/json so neither plaintext nor hash appears in URLs.",
-		],
-		primaryInput: "input",
-		outputType: "json",
-		inputSchema: z.object({
-			input: bcryptInputSchema.describe(
-				`Plain text candidate (max ${BCRYPT_MAX_BYTES} UTF-8 bytes)`,
-			),
-			hash: z.string().min(1).describe("Bcrypt hash string to verify against"),
-		}),
-		examples: [
-			{
-				description: "Verify a matching password and hash",
-				params: {
-					input: "hello",
-					hash: "$2b$04$SKRXefbycS2dfjfQLYkO7e.jNvydGqwCYap28MxGsniUGS1Os9D16",
-				},
-				output: { valid: true },
-			},
-		],
-		execute: async ({ input, hash: expectedHash }) => ({
-			valid: await compare(input, expectedHash),
-		}),
-	}),
-
 	defineTool({
 		id: "hash/digest",
 		group: "hash",

@@ -114,16 +114,16 @@ export function HomePage(props: {
 curl -sS "${props.origin}/hash/digest?input=hello&algo=sha256"
 
 # 2. POST JSON（推荐用于敏感内容或多行参数）
-curl -sS -X POST "${props.origin}/hash/bcrypt" \\
+curl -sS -X POST "${props.origin}/hash/hmac" \\
   -H "Content-Type: application/json" \\
-  -d '{"input":"secret","rounds":10}'
+  -d '{"input":"hello","key":"secret","algo":"sha256"}'
 
 # 3. POST text/plain（管道输入，选项通过查询参数传递）
-printf %s "secret" | curl -sS -X POST "${props.origin}/hash/bcrypt?rounds=10" \\
+printf %s "hello" | curl -sS -X POST "${props.origin}/hash/digest?algo=sha256" \\
   -H "Content-Type: text/plain" --data-binary @-
 
-# 4. 查看单接口文档，或访问 /hash/bcrypt/page 使用交互界面
-curl -sS "${props.origin}/hash/bcrypt/help"`}</code>
+# 4. 查看单接口文档，或访问 /hash/digest/page 使用交互界面
+curl -sS "${props.origin}/hash/digest/help"`}</code>
 					</pre>
 				</section>
 

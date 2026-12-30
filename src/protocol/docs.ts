@@ -91,7 +91,7 @@ export function renderLlmsTxt(origin: string): string {
 		"- POST (application/x-www-form-urlencoded): standard form fields merged with query (body wins).",
 		"- POST (text/plain): when a tool specifies a primary input (`input`), raw UTF-8 body maps to that field and options go in query string.",
 		"- Security note: prefer POST for passwords, tokens, keys, or large/multiline payloads so values are not placed in URLs.",
-		"- Per-tool docs: append `/help` to any tool URL (e.g. `GET /hash/bcrypt/help`).",
+		"- Per-tool docs: append `/help` to any tool URL (e.g. `GET /hash/digest/help`).",
 		"- Responses: 200 returns natural format (`text/plain` or `application/json`); 4xx/5xx always return JSON `{ error, issues?, hint?, docs, page? }`.",
 		"",
 		"## Discovery Links",

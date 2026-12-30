@@ -29,6 +29,22 @@ const BASE58_ALPHABET =
 const BASE62_ALPHABET =
 	"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 const VALID_BASE32_PAD_COUNTS = new Set([1, 3, 4, 6])
+const BASE_N_MAX_BYTES = 512
+const BASE_N_MAX_DECODE_CHARS = 1024
+
+const baseNEncodeInputSchema = z
+	.string()
+	.refine(
+		value => Buffer.byteLength(value, "utf8") <= BASE_N_MAX_BYTES,
+		`Must be at most ${BASE_N_MAX_BYTES} UTF-8 bytes`,
+	)
+
+const baseNDecodeInputSchema = z
+	.string()
+	.max(
+		BASE_N_MAX_DECODE_CHARS,
+		`Must be at most ${BASE_N_MAX_DECODE_CHARS} characters`,
+	)
 
 function encodeBaseN(bytes: Buffer, alphabet: string): string {
 	if (bytes.length === 0) return ""
@@ -37,24 +53,30 @@ function encodeBaseN(bytes: Buffer, alphabet: string): string {
 	while (leadingZeros < bytes.length && bytes[leadingZeros] === 0) {
 		leadingZeros++
 	}
-	const digits = [0]
+	if (leadingZeros === bytes.length) {
+		return alphabet[0].repeat(leadingZeros)
+	}
+	const size =
+		Math.ceil(
+			(bytes.length - leadingZeros) * (Math.log(256) / Math.log(base)),
+		) + 1
+	const digits = new Uint8Array(size)
+	let len = 1
 	for (let i = leadingZeros; i < bytes.length; i++) {
 		let carry = bytes[i]
-		for (let j = 0; j < digits.length; j++) {
+		for (let j = 0; j < len; j++) {
 			carry += digits[j] << 8
 			digits[j] = carry % base
-			carry = Math.floor(carry / base)
+			carry = (carry / base) | 0
 		}
 		while (carry > 0) {
-			digits.push(carry % base)
-			carry = Math.floor(carry / base)
+			digits[len++] = carry % base
+			carry = (carry / base) | 0
 		}
 	}
 	let out = alphabet[0].repeat(leadingZeros)
-	if (leadingZeros < bytes.length) {
-		for (let i = digits.length - 1; i >= 0; i--) {
-			out += alphabet[digits[i]]
-		}
+	for (let i = len - 1; i >= 0; i--) {
+		out += alphabet[digits[i]]
 	}
 	return out
 }
@@ -455,10 +477,13 @@ export const codecTools: AnyToolDefinition[] = [
 		group: "codec",
 		title: "Base58 编码",
 		summary: "Encode UTF-8 text to Bitcoin Base58",
+		notes: [`Input is limited to ${BASE_N_MAX_BYTES} UTF-8 bytes.`],
 		primaryInput: "input",
 		outputType: "text",
 		inputSchema: z.object({
-			input: z.string().describe("UTF-8 text to encode"),
+			input: baseNEncodeInputSchema.describe(
+				`UTF-8 text to encode (max ${BASE_N_MAX_BYTES} UTF-8 bytes)`,
+			),
 		}),
 		examples: [
 			{
@@ -476,10 +501,13 @@ export const codecTools: AnyToolDefinition[] = [
 		group: "codec",
 		title: "Base58 解码",
 		summary: "Decode Bitcoin Base58 into UTF-8 text",
+		notes: [`Input is limited to ${BASE_N_MAX_DECODE_CHARS} characters.`],
 		primaryInput: "input",
 		outputType: "text",
 		inputSchema: z.object({
-			input: z.string().describe("Base58 string"),
+			input: baseNDecodeInputSchema.describe(
+				`Base58 string (max ${BASE_N_MAX_DECODE_CHARS} characters)`,
+			),
 		}),
 		examples: [
 			{
@@ -502,10 +530,13 @@ export const codecTools: AnyToolDefinition[] = [
 		group: "codec",
 		title: "Base62 编码",
 		summary: "Encode UTF-8 text to Base62 (0-9A-Za-z)",
+		notes: [`Input is limited to ${BASE_N_MAX_BYTES} UTF-8 bytes.`],
 		primaryInput: "input",
 		outputType: "text",
 		inputSchema: z.object({
-			input: z.string().describe("UTF-8 text to encode"),
+			input: baseNEncodeInputSchema.describe(
+				`UTF-8 text to encode (max ${BASE_N_MAX_BYTES} UTF-8 bytes)`,
+			),
 		}),
 		examples: [
 			{
@@ -523,10 +554,13 @@ export const codecTools: AnyToolDefinition[] = [
 		group: "codec",
 		title: "Base62 解码",
 		summary: "Decode Base62 (0-9A-Za-z) into UTF-8 text",
+		notes: [`Input is limited to ${BASE_N_MAX_DECODE_CHARS} characters.`],
 		primaryInput: "input",
 		outputType: "text",
 		inputSchema: z.object({
-			input: z.string().describe("Base62 string"),
+			input: baseNDecodeInputSchema.describe(
+				`Base62 string (max ${BASE_N_MAX_DECODE_CHARS} characters)`,
+			),
 		}),
 		examples: [
 			{
