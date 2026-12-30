@@ -1,51 +1,23 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import type { StartRequestEvent } from "@solidjs/vite-plugin"
-import { createResponseStub } from "@solidjs/web"
-import { middleware } from "@/middleware"
-import type { PageData } from "@/ui/page-data"
+import app from "@/main"
 
-async function dispatch(
+function dispatch(
 	path: string,
 	init?: RequestInit & { search?: string },
-): Promise<{
-	response: Response
-	event: StartRequestEvent
-	ssrCalled: boolean
-}> {
+): Promise<Response> {
 	const query = init?.search ? `?${init.search}` : ""
 	const url = `http://localhost:5173${path}${query}`
-	const request = new Request(url, init)
-	const event = {
-		request,
-		locals: {},
-		response: createResponseStub(),
-	} as StartRequestEvent
-
-	let ssrCalled = false
-	const response = await middleware(event, async () => {
-		ssrCalled = true
-		const headers = new Headers(event.response.headers)
-		headers.set("Content-Type", "text/html; charset=utf-8")
-		return new Response("<html>ssr</html>", {
-			status: event.response.status ?? 200,
-			headers,
-		})
-	})
-
-	return { response, event, ssrCalled }
+	return Promise.resolve(app.fetch(new Request(url, init)))
 }
 
-describe("HTTP protocol and middleware dispatch", () => {
+describe("HTTP protocol and page routing", () => {
 	it("supports GET query parameters including empty strings, booleans, and repeated arrays", async () => {
-		const { response: emptyRes, ssrCalled } = await dispatch("/hash/digest", {
-			search: "input=",
-		})
-		assert.equal(ssrCalled, false)
+		const emptyRes = await dispatch("/hash/digest", { search: "input=" })
 		assert.equal(emptyRes.status, 200)
-		assert.equal(
-			emptyRes.headers.get("content-type"),
-			"text/plain; charset=utf-8",
+		assert.match(
+			emptyRes.headers.get("content-type") ?? "",
+			/^text\/plain; charset=utf-8$/i,
 		)
 		assert.equal(emptyRes.headers.get("cache-control"), "no-store")
 		const link = emptyRes.headers.get("link") ?? ""
@@ -60,19 +32,19 @@ describe("HTTP protocol and middleware dispatch", () => {
 			"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 		)
 
-		const { response: falseBoolRes } = await dispatch("/codec/base64/encode", {
+		const falseBoolRes = await dispatch("/codec/base64/encode", {
 			search: "input=a&urlSafe=false&padding=0",
 		})
 		assert.equal(falseBoolRes.status, 200)
 		assert.equal(await falseBoolRes.text(), "YQ")
 
-		const { response: trueBoolRes } = await dispatch("/codec/base64/encode", {
+		const trueBoolRes = await dispatch("/codec/base64/encode", {
 			search: "input=>>?&urlSafe=1&padding=false",
 		})
 		assert.equal(trueBoolRes.status, 200)
 		assert.equal(await trueBoolRes.text(), "Pj4_")
 
-		const { response: arrayRes } = await dispatch("/text/set", {
+		const arrayRes = await dispatch("/text/set", {
 			search: "a=x&a=y&b=y&b=z&op=intersection",
 		})
 		assert.equal(arrayRes.status, 200)
@@ -88,9 +60,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 	})
 
 	it("rejects malformed scalar query params cleanly with 400 JSON", async () => {
-		const { response: emptyInt } = await dispatch("/id/uuid", {
-			search: "count=",
-		})
+		const emptyInt = await dispatch("/id/uuid", { search: "count=" })
 		assert.equal(emptyInt.status, 400)
 		const emptyJson = (await emptyInt.json()) as {
 			error: string
@@ -102,19 +72,17 @@ describe("HTTP protocol and middleware dispatch", () => {
 		assert.equal(emptyJson.docs, "/id/uuid/help")
 		assert.equal(emptyJson.page, "/id/uuid/page")
 
-		const { response: badInt } = await dispatch("/id/uuid", {
-			search: "count=abc",
-		})
+		const badInt = await dispatch("/id/uuid", { search: "count=abc" })
 		assert.equal(badInt.status, 400)
 
-		const { response: badBool } = await dispatch("/codec/base64/encode", {
+		const badBool = await dispatch("/codec/base64/encode", {
 			search: "input=hello&urlSafe=yes",
 		})
 		assert.equal(badBool.status, 400)
 	})
 
 	it("supports POST application/json with body overriding query", async () => {
-		const { response: res } = await dispatch("/hash/digest", {
+		const res = await dispatch("/hash/digest", {
 			method: "POST",
 			search: "algo=md5&input=ignored",
 			headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -126,14 +94,14 @@ describe("HTTP protocol and middleware dispatch", () => {
 			"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
 		)
 
-		const { response: badJson } = await dispatch("/hash/digest", {
+		const badJson = await dispatch("/hash/digest", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: "{bad",
 		})
 		assert.equal(badJson.status, 400)
 
-		const { response: arrayJson } = await dispatch("/hash/digest", {
+		const arrayJson = await dispatch("/hash/digest", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: "[1,2,3]",
@@ -142,7 +110,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 	})
 
 	it("supports POST application/x-www-form-urlencoded", async () => {
-		const { response } = await dispatch("/text/join", {
+		const response = await dispatch("/text/join", {
 			method: "POST",
 			search: "separator=|",
 			headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -153,7 +121,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 	})
 
 	it("supports POST text/plain and enforces byte limits and UTF-8 validation", async () => {
-		const { response: res } = await dispatch("/hash/digest", {
+		const res = await dispatch("/hash/digest", {
 			method: "POST",
 			search: "algo=md5",
 			headers: { "Content-Type": "text/plain" },
@@ -162,7 +130,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 		assert.equal(res.status, 200)
 		assert.equal(await res.text(), "5d41402abc4b2a76b9719d911017c592")
 
-		const { response: tooLong } = await dispatch("/codec/base58/encode", {
+		const tooLong = await dispatch("/codec/base58/encode", {
 			method: "POST",
 			headers: { "Content-Type": "text/plain" },
 			body: "a".repeat(513),
@@ -173,14 +141,29 @@ describe("HTTP protocol and middleware dispatch", () => {
 		}
 		assert.equal(tooLongJson.issues[0].field, "input")
 
-		const { response: invalidUtf8 } = await dispatch("/hash/digest", {
+		const over1MiB = await dispatch("/hash/digest", {
+			method: "POST",
+			headers: { "Content-Type": "text/plain" },
+			body: "a".repeat(1024 * 1024 + 1),
+		})
+		assert.equal(over1MiB.status, 413)
+		assert.equal(over1MiB.headers.get("cache-control"), "no-store")
+		const over1MiBJson = (await over1MiB.json()) as {
+			error: string
+			docs: string
+			page: string
+		}
+		assert.equal(over1MiBJson.docs, "/hash/digest/help")
+		assert.equal(over1MiBJson.page, "/hash/digest/page")
+
+		const invalidUtf8 = await dispatch("/hash/digest", {
 			method: "POST",
 			headers: { "Content-Type": "text/plain" },
 			body: new Uint8Array([0xff, 0xfe]),
 		})
 		assert.equal(invalidUtf8.status, 400)
 
-		const { response: noPrimary } = await dispatch("/text/set", {
+		const noPrimary = await dispatch("/text/set", {
 			method: "POST",
 			headers: { "Content-Type": "text/plain" },
 			body: "hello",
@@ -188,75 +171,70 @@ describe("HTTP protocol and middleware dispatch", () => {
 		assert.equal(noPrimary.status, 415)
 	})
 
-	it("handles POST without Content-Type, unsupported methods, and OPTIONS", async () => {
-		const { response: emptyOk } = await dispatch("/id/uuid", {
+	it("handles POST without Content-Type, unmatched methods, and OPTIONS", async () => {
+		const emptyOk = await dispatch("/id/uuid", {
 			method: "POST",
 			search: "count=2",
 		})
 		assert.equal(emptyOk.status, 200)
 		assert.equal((await emptyOk.text()).split("\n").length, 2)
 
-		const { response: emptyJsonOk } = await dispatch("/id/uuid", {
+		const emptyJsonOk = await dispatch("/id/uuid", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 		})
 		assert.equal(emptyJsonOk.status, 200)
 
-		const { response: nonEmptyMissingCt } = await dispatch("/hash/digest", {
+		const nonEmptyMissingCt = await dispatch("/hash/digest", {
 			method: "POST",
 			body: "hello",
 		})
 		assert.equal(nonEmptyMissingCt.status, 415)
 
-		const { response: unsupportedCt } = await dispatch("/hash/digest", {
+		const unsupportedCt = await dispatch("/hash/digest", {
 			method: "POST",
 			headers: { "Content-Type": "application/xml" },
 			body: "<x/>",
 		})
 		assert.equal(unsupportedCt.status, 415)
 
-		const { response: methodNotAllowed } = await dispatch("/hash/digest", {
+		const unmatchedMethod = await dispatch("/hash/digest", {
 			method: "DELETE",
 		})
-		assert.equal(methodNotAllowed.status, 405)
-		assert.equal(methodNotAllowed.headers.get("allow"), "GET, POST, OPTIONS")
+		assert.equal(unmatchedMethod.status, 404)
+		assert.equal(unmatchedMethod.headers.get("cache-control"), "no-store")
+		const unmatchedJson = (await unmatchedMethod.json()) as {
+			docs: string
+		}
+		assert.equal(unmatchedJson.docs, "/llms.txt")
 
-		const { response: opts } = await dispatch("/hash/digest", {
-			method: "OPTIONS",
-		})
-		assert.equal(opts.status, 204)
-		assert.equal(opts.headers.get("access-control-allow-origin"), "*")
+		for (const optPath of ["/", "/hash/digest"]) {
+			const opts = await dispatch(optPath, { method: "OPTIONS" })
+			assert.equal(opts.status, 204)
+			assert.equal(opts.headers.get("access-control-allow-origin"), "*")
+		}
 	})
 
 	it("serves /<id>/help as Markdown and enforces 400 when required params are missing", async () => {
-		const { response: helpText, ssrCalled } = await dispatch(
-			"/hash/hmac/help",
-			{
-				headers: { Accept: "application/json" },
-			},
-		)
-		assert.equal(ssrCalled, false)
+		const helpText = await dispatch("/hash/hmac/help", {
+			headers: { Accept: "application/json" },
+		})
 		assert.equal(helpText.status, 200)
-		assert.equal(
-			helpText.headers.get("content-type"),
-			"text/plain; charset=utf-8",
+		assert.match(
+			helpText.headers.get("content-type") ?? "",
+			/^text\/plain; charset=utf-8$/i,
 		)
 		assert.equal(helpText.headers.get("cache-control"), null)
 		const md = await helpText.text()
 		assert.ok(md.includes("# /hash/hmac"))
 		assert.ok(md.includes("algo"))
+		assert.ok(md.includes("## Output"))
 
-		const { response: postHelp } = await dispatch("/hash/hmac/help", {
-			method: "POST",
-		})
-		assert.equal(postHelp.status, 405)
-		assert.equal(postHelp.headers.get("allow"), "GET, HEAD, OPTIONS")
-		assert.equal(
-			((await postHelp.json()) as { docs: string }).docs,
-			"/hash/hmac/help",
-		)
+		const postHelp = await dispatch("/hash/hmac/help", { method: "POST" })
+		assert.equal(postHelp.status, 404)
+		assert.equal(postHelp.headers.get("cache-control"), "no-store")
 
-		const { response: unknownHelp } = await dispatch("/hash/diges/help")
+		const unknownHelp = await dispatch("/hash/diges/help")
 		assert.equal(unknownHelp.status, 404)
 		assert.ok(
 			((await unknownHelp.json()) as { hint: string }).hint.includes(
@@ -264,9 +242,7 @@ describe("HTTP protocol and middleware dispatch", () => {
 			),
 		)
 
-		const { response: queryHelpRes } = await dispatch("/hash/digest", {
-			search: "help",
-		})
+		const queryHelpRes = await dispatch("/hash/digest", { search: "help" })
 		assert.equal(queryHelpRes.status, 400)
 		const err = (await queryHelpRes.json()) as {
 			issues: Array<{ field: string }>
@@ -279,18 +255,21 @@ describe("HTTP protocol and middleware dispatch", () => {
 	})
 
 	it("serves discovery documents at root paths", async () => {
-		const { response: llms } = await dispatch("/llms.txt")
+		const llms = await dispatch("/llms.txt")
 		assert.equal(llms.status, 200)
-		assert.equal(llms.headers.get("content-type"), "text/plain; charset=utf-8")
+		assert.match(
+			llms.headers.get("content-type") ?? "",
+			/^text\/plain; charset=utf-8$/i,
+		)
 		assert.equal(llms.headers.get("cache-control"), null)
 		assert.ok((await llms.text()).includes("http://localhost:5173"))
 
-		const { response: llmsFull } = await dispatch("/llms-full.txt")
+		const llmsFull = await dispatch("/llms-full.txt")
 		assert.equal(llmsFull.status, 200)
 		assert.equal(llmsFull.headers.get("cache-control"), null)
 		assert.ok((await llmsFull.text()).includes("# /url/to-regex"))
 
-		const { response: openapi } = await dispatch("/openapi.json")
+		const openapi = await dispatch("/openapi.json")
 		assert.equal(openapi.status, 200)
 		assert.equal(openapi.headers.get("cache-control"), null)
 		const spec = (await openapi.json()) as {
@@ -302,69 +281,103 @@ describe("HTTP protocol and middleware dispatch", () => {
 
 		for (const docPath of ["/llms.txt", "/openapi.json"]) {
 			const postDoc = await dispatch(docPath, { method: "POST" })
-			assert.equal(postDoc.ssrCalled, false)
-			assert.equal(postDoc.response.status, 405)
-			assert.equal(postDoc.response.headers.get("allow"), "GET, HEAD, OPTIONS")
+			assert.equal(postDoc.status, 404)
+			assert.equal(postDoc.headers.get("cache-control"), "no-store")
 		}
 	})
 
-	it("dispatches /, /<id>/page, unknown /page, and unknown API paths appropriately", async () => {
+	it("renders HTML pages for /, /<id>/page, HEAD, and 404 /<unknown>/page", async () => {
 		const home = await dispatch("/")
-		assert.equal(home.ssrCalled, true)
-		assert.equal(home.response.status, 200)
-		assert.equal(home.response.headers.get("cache-control"), null)
-		const homeData = home.event.locals.pageData as Extract<
-			PageData,
-			{ kind: "home" }
-		>
-		assert.equal(homeData.kind, "home")
-		assert.equal(homeData.title, "Useful Tools")
-		assert.equal(homeData.origin, "http://localhost:5173")
-		assert.equal(homeData.groups.length, 6)
-		assert.equal(
-			homeData.groups.reduce((sum, g) => sum + g.items.length, 0),
-			29,
+		assert.equal(home.status, 200)
+		assert.match(
+			home.headers.get("content-type") ?? "",
+			/^text\/html; charset=utf-8$/i,
 		)
+		assert.equal(home.headers.get("cache-control"), null)
+		const homeHtml = await home.text()
+		assert.ok(homeHtml.includes("<title>Useful Tools</title>"))
+		assert.ok(homeHtml.includes('rel="stylesheet"'))
+		assert.ok(homeHtml.includes('<script type="module"'))
+
+		const openapi = await dispatch("/openapi.json")
+		const spec = (await openapi.json()) as { paths: Record<string, unknown> }
+		const toolPaths = Object.keys(spec.paths)
+		assert.equal(toolPaths.length, 29)
+		for (const path of toolPaths) {
+			assert.ok(
+				homeHtml.includes(`href="${path}/page"`),
+				`Missing link on home page for ${path}`,
+			)
+		}
+
+		for (const headPath of ["/", "/hash/digest/page"]) {
+			const headRes = await dispatch(headPath, { method: "HEAD" })
+			assert.equal(headRes.status, 200)
+			assert.match(
+				headRes.headers.get("content-type") ?? "",
+				/^text\/html; charset=utf-8$/i,
+			)
+			assert.equal(await headRes.text(), "")
+		}
 
 		const toolPage = await dispatch("/text/set/page")
-		assert.equal(toolPage.ssrCalled, true)
-		assert.equal(toolPage.response.status, 200)
-		assert.equal(toolPage.response.headers.get("cache-control"), null)
-		const toolData = toolPage.event.locals.pageData as Extract<
-			PageData,
-			{ kind: "tool" }
-		>
-		assert.equal(toolData.kind, "tool")
-		assert.equal(toolData.title, "集合运算 - Useful Tools")
-		assert.equal(toolData.origin, "http://localhost:5173")
-		assert.equal(toolData.meta.id, "text/set")
-		assert.ok(toolData.meta.fields.length > 0)
-		assert.ok(toolData.meta.examples.length > 0)
+		assert.equal(toolPage.status, 200)
+		assert.match(
+			toolPage.headers.get("content-type") ?? "",
+			/^text\/html; charset=utf-8$/i,
+		)
+		assert.equal(toolPage.headers.get("cache-control"), null)
+		const toolHtml = await toolPage.text()
+		assert.ok(toolHtml.includes("<title>集合运算 - Useful Tools</title>"))
+		assert.ok(toolHtml.includes('action="/text/set"'))
+		assert.ok(toolHtml.includes("data-tool-form"))
+		assert.ok(toolHtml.includes("data-example="))
+		assert.ok(toolHtml.includes("data-get-link"))
+		assert.ok(toolHtml.includes("data-curl-code"))
+
+		const joinPage = await dispatch("/text/join/page")
+		assert.equal(joinPage.status, 200)
+		const joinHtml = await joinPage.text()
+		assert.ok(joinHtml.includes('data-preset-for="separator"'))
+		assert.ok(joinHtml.includes('<textarea id="field-input" name="input"'))
 
 		const notFoundPage = await dispatch("/hash/diges/page")
-		assert.equal(notFoundPage.ssrCalled, true)
-		assert.equal(notFoundPage.response.status, 404)
-		assert.equal(notFoundPage.response.headers.get("cache-control"), null)
-		const nfData = notFoundPage.event.locals.pageData as Extract<
-			PageData,
-			{ kind: "not-found" }
-		>
-		assert.equal(nfData.kind, "not-found")
-		assert.equal(nfData.title, "页面未找到 - Useful Tools")
-		assert.ok(nfData.similar.includes("hash/digest"))
+		assert.equal(notFoundPage.status, 404)
+		assert.match(
+			notFoundPage.headers.get("content-type") ?? "",
+			/^text\/html; charset=utf-8$/i,
+		)
+		assert.equal(notFoundPage.headers.get("cache-control"), null)
+		const nfHtml = await notFoundPage.text()
+		assert.ok(nfHtml.includes("<title>页面未找到 - Useful Tools</title>"))
+		assert.ok(nfHtml.includes('href="/hash/digest/page"'))
+		assert.equal(nfHtml.includes("<script"), false)
+
+		for (const postPath of ["/", "/text/set/page", "/hash/diges/page"]) {
+			const res = await dispatch(postPath, { method: "POST" })
+			assert.equal(res.status, 404)
+			assert.equal(res.headers.get("cache-control"), "no-store")
+		}
+
+		const postUnknownPage = await dispatch("/hash/diges/page", {
+			method: "POST",
+		})
+		assert.ok(
+			((await postUnknownPage.json()) as { hint: string }).hint.includes(
+				"hash/digest",
+			),
+		)
 
 		const notFoundApi = await dispatch("/hash/diges")
-		assert.equal(notFoundApi.ssrCalled, false)
-		assert.equal(notFoundApi.response.status, 404)
-		const body = (await notFoundApi.response.json()) as {
+		assert.equal(notFoundApi.status, 404)
+		const body = (await notFoundApi.json()) as {
 			hint: string
 			docs: string
 		}
 		assert.ok(body.hint.includes("hash/digest"))
 		assert.equal(body.docs, "/llms.txt")
 
-		const unknownSolid = await dispatch("/__solid/unknown")
-		assert.equal(unknownSolid.ssrCalled, false)
-		assert.equal(unknownSolid.response.status, 404)
+		const unknownAsset = await dispatch("/assets/unknown")
+		assert.equal(unknownAsset.status, 404)
 	})
 })

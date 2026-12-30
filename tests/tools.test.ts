@@ -1,25 +1,50 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { getTool } from "@/tools/registry"
-import { ToolInputError } from "@/tools/types"
+import { type ToolDefinition, ToolInputError } from "@/app"
+import codecBase32Decode from "@/tools/codec/base32/decode"
+import codecBase32Encode from "@/tools/codec/base32/encode"
+import codecBase58Decode from "@/tools/codec/base58/decode"
+import codecBase58Encode from "@/tools/codec/base58/encode"
+import codecBase62Decode from "@/tools/codec/base62/decode"
+import codecBase62Encode from "@/tools/codec/base62/encode"
+import codecBase64Decode from "@/tools/codec/base64/decode"
+import codecBase64Encode from "@/tools/codec/base64/encode"
+import codecHexDecode from "@/tools/codec/hex/decode"
+import codecHexEncode from "@/tools/codec/hex/encode"
+import codecHtmlDecode from "@/tools/codec/html/decode"
+import codecUrlDecode from "@/tools/codec/url/decode"
+import codecUrlEncode from "@/tools/codec/url/encode"
+import hashDigest from "@/tools/hash/digest"
+import hashHmac from "@/tools/hash/hmac"
+import idRandom from "@/tools/id/random"
+import idUuid from "@/tools/id/uuid"
+import jsonFormat from "@/tools/json/format"
+import jwtDecode from "@/tools/jwt/decode"
+import textCase from "@/tools/text/case"
+import textJoin from "@/tools/text/join"
+import textSet from "@/tools/text/set"
+import textStats from "@/tools/text/stats"
+import timeConvert from "@/tools/time/convert"
+import timeDiff from "@/tools/time/diff"
+import timeNow from "@/tools/time/now"
+import urlParse from "@/tools/url/parse"
+import urlToRegex from "@/tools/url/to-regex"
 
-async function runTool(id: string, raw: Record<string, unknown>) {
-	const tool = getTool(id)
-	assert.ok(tool, `Missing tool: ${id}`)
-	const parsed = tool.inputSchema.parse(raw)
+async function run(tool: ToolDefinition, raw: Record<string, unknown>) {
+	const parsed = tool.input.parse(raw)
 	return tool.execute(parsed as Record<string, unknown>)
 }
 
 describe("hash tools", () => {
 	it("computes digest and HMAC across algorithms and encodings", async () => {
-		const md5b64 = await runTool("hash/digest", {
+		const md5b64 = await run(hashDigest, {
 			input: "hello",
 			algo: "md5",
 			encoding: "base64",
 		})
 		assert.equal(md5b64, "XUFAKrxLKna5cZ2REBfFkg==")
 
-		const hmac = await runTool("hash/hmac", {
+		const hmac = await run(hashHmac, {
 			input: "hello",
 			key: "secret",
 			algo: "sha256",
@@ -35,7 +60,7 @@ describe("hash tools", () => {
 describe("codec tools", () => {
 	it("handles Base64 and Base64URL padding variants and rejects invalid inputs", async () => {
 		assert.equal(
-			await runTool("codec/base64/encode", {
+			await run(codecBase64Encode, {
 				input: "a",
 				urlSafe: true,
 				padding: true,
@@ -43,158 +68,140 @@ describe("codec tools", () => {
 			"YQ==",
 		)
 		assert.equal(
-			await runTool("codec/base64/encode", {
+			await run(codecBase64Encode, {
 				input: "a",
 				urlSafe: false,
 				padding: false,
 			}),
 			"YQ",
 		)
-		assert.equal(
-			await runTool("codec/base64/decode", { input: "Pj4_\n" }),
-			">>?",
-		)
+		assert.equal(await run(codecBase64Decode, { input: "Pj4_\n" }), ">>?")
 		await assert.rejects(
-			() => runTool("codec/base64/decode", { input: "A" }),
+			() => run(codecBase64Decode, { input: "A" }),
 			ToolInputError,
 		)
 		await assert.rejects(
-			() => runTool("codec/base64/decode", { input: "Zg=" }),
+			() => run(codecBase64Decode, { input: "Zg=" }),
 			ToolInputError,
 		)
 		await assert.rejects(
-			() => runTool("codec/base64/decode", { input: "//4=" }),
+			() => run(codecBase64Decode, { input: "//4=" }),
 			ToolInputError,
 		)
 	})
 
 	it("encodes and decodes URL, HTML, and Hex cleanly", async () => {
 		assert.equal(
-			await runTool("codec/url/encode", {
+			await run(codecUrlEncode, {
 				input: "https://a.test/x y",
 				mode: "uri",
 			}),
 			"https://a.test/x%20y",
 		)
 		await assert.rejects(
-			() => runTool("codec/url/decode", { input: "%ZZ" }),
+			() => run(codecUrlDecode, { input: "%ZZ" }),
 			ToolInputError,
 		)
 
 		assert.equal(
-			await runTool("codec/html/decode", {
+			await run(codecHtmlDecode, {
 				input: "&amp;lt; &#65; &#x1F600; &#99999999;",
 			}),
 			"&lt; A 😀 &#99999999;",
 		)
 
 		assert.equal(
-			await runTool("codec/hex/encode", { input: "hij", upper: true }),
+			await run(codecHexEncode, { input: "hij", upper: true }),
 			"68696A",
 		)
-		assert.equal(await runTool("codec/hex/decode", { input: "68 69" }), "hi")
+		assert.equal(await run(codecHexDecode, { input: "68 69" }), "hi")
 		await assert.rejects(
-			() => runTool("codec/hex/decode", { input: "abc" }),
+			() => run(codecHexDecode, { input: "abc" }),
 			ToolInputError,
 		)
 		await assert.rejects(
-			() => runTool("codec/hex/decode", { input: "fffe" }),
+			() => run(codecHexDecode, { input: "fffe" }),
 			ToolInputError,
 		)
 	})
 
 	it("encodes and decodes Base32 with RFC 4648 vectors and strict validation", async () => {
 		assert.equal(
-			await runTool("codec/base32/encode", { input: "foobar", padding: true }),
+			await run(codecBase32Encode, { input: "foobar", padding: true }),
 			"MZXW6YTBOI======",
 		)
 		assert.equal(
-			await runTool("codec/base32/encode", { input: "f", padding: false }),
+			await run(codecBase32Encode, { input: "f", padding: false }),
 			"MY",
 		)
+		assert.equal(await run(codecBase32Encode, { input: "", padding: true }), "")
 		assert.equal(
-			await runTool("codec/base32/encode", { input: "", padding: true }),
-			"",
-		)
-		assert.equal(
-			await runTool("codec/base32/decode", { input: "mzxw6ytb oi======" }),
+			await run(codecBase32Decode, { input: "mzxw6ytb oi======" }),
 			"foobar",
 		)
-		assert.equal(await runTool("codec/base32/decode", { input: "MY" }), "f")
-		assert.equal(await runTool("codec/base32/decode", { input: "" }), "")
+		assert.equal(await run(codecBase32Decode, { input: "MY" }), "f")
+		assert.equal(await run(codecBase32Decode, { input: "" }), "")
 		for (const bad of ["A", "AAA", "MY=", "MY===", "MZXW6==!", "1890"]) {
 			await assert.rejects(
-				() => runTool("codec/base32/decode", { input: bad }),
+				() => run(codecBase32Decode, { input: bad }),
 				ToolInputError,
 			)
 		}
 		// 0xff 0xfe -> Base32 "777A====" (invalid UTF-8 bytes)
 		await assert.rejects(
-			() => runTool("codec/base32/decode", { input: "777A====" }),
+			() => run(codecBase32Decode, { input: "777A====" }),
 			ToolInputError,
 		)
 	})
 
 	it("encodes and decodes Base58 and Base62 including leading zero bytes", async () => {
 		assert.equal(
-			await runTool("codec/base58/encode", { input: "Hello World" }),
+			await run(codecBase58Encode, { input: "Hello World" }),
 			"JxF12TrwUP45BMd",
 		)
 		assert.equal(
-			await runTool("codec/base58/decode", { input: "JxF12TrwUP45BMd" }),
+			await run(codecBase58Decode, { input: "JxF12TrwUP45BMd" }),
 			"Hello World",
 		)
-		assert.equal(
-			await runTool("codec/base58/encode", { input: "\0\0a" }),
-			"112g",
-		)
-		assert.equal(
-			await runTool("codec/base58/decode", { input: "112g" }),
-			"\0\0a",
-		)
-		assert.equal(await runTool("codec/base58/decode", { input: "" }), "")
+		assert.equal(await run(codecBase58Encode, { input: "\0\0a" }), "112g")
+		assert.equal(await run(codecBase58Decode, { input: "112g" }), "\0\0a")
+		assert.equal(await run(codecBase58Decode, { input: "" }), "")
 		for (const bad of ["0", "O", "I", "l"]) {
 			await assert.rejects(
-				() => runTool("codec/base58/decode", { input: bad }),
+				() => run(codecBase58Decode, { input: bad }),
 				ToolInputError,
 			)
 		}
 
 		assert.equal(
-			await runTool("codec/base62/encode", { input: "Hello World" }),
+			await run(codecBase62Encode, { input: "Hello World" }),
 			"73XpUgyMwkGr29M",
 		)
 		assert.equal(
-			await runTool("codec/base62/decode", { input: "73XpUgyMwkGr29M" }),
+			await run(codecBase62Decode, { input: "73XpUgyMwkGr29M" }),
 			"Hello World",
 		)
-		assert.equal(
-			await runTool("codec/base62/encode", { input: "\0\0a" }),
-			"001Z",
-		)
-		assert.equal(
-			await runTool("codec/base62/decode", { input: "001Z" }),
-			"\0\0a",
-		)
+		assert.equal(await run(codecBase62Encode, { input: "\0\0a" }), "001Z")
+		assert.equal(await run(codecBase62Decode, { input: "001Z" }), "\0\0a")
 		const unicode = "你好 🌍"
-		const b62 = await runTool("codec/base62/encode", { input: unicode })
+		const b62 = await run(codecBase62Encode, { input: unicode })
 		assert.equal(
-			await runTool("codec/base62/decode", { input: b62 as string }),
+			await run(codecBase62Decode, { input: b62 as string }),
 			unicode,
 		)
 		await assert.rejects(
-			() => runTool("codec/base62/decode", { input: "ab-cd" }),
+			() => run(codecBase62Decode, { input: "ab-cd" }),
 			ToolInputError,
 		)
-		assert.equal(await runTool("codec/base58/encode", { input: "\0\0" }), "11")
-		assert.equal(await runTool("codec/base62/encode", { input: "\0\0" }), "00")
+		assert.equal(await run(codecBase58Encode, { input: "\0\0" }), "11")
+		assert.equal(await run(codecBase62Encode, { input: "\0\0" }), "00")
 		// 0xff 0xfe (65534) in Base58 ("LUv") and Base62 ("H30") -> invalid UTF-8
 		await assert.rejects(
-			() => runTool("codec/base58/decode", { input: "LUv" }),
+			() => run(codecBase58Decode, { input: "LUv" }),
 			ToolInputError,
 		)
 		await assert.rejects(
-			() => runTool("codec/base62/decode", { input: "H30" }),
+			() => run(codecBase62Decode, { input: "H30" }),
 			ToolInputError,
 		)
 	})
@@ -204,49 +211,47 @@ describe("codec tools", () => {
 		const over512Ascii = "a".repeat(513)
 		const over512Utf8 = "中".repeat(171) // 513 UTF-8 bytes
 
-		for (const algo of ["base58", "base62"] as const) {
-			const encodeTool = getTool(`codec/${algo}/encode`)
-			const decodeTool = getTool(`codec/${algo}/decode`)
-			assert.ok(encodeTool && decodeTool)
+		const pairs = [
+			{
+				encode: codecBase58Encode,
+				decode: codecBase58Decode,
+				padChar: "1",
+			},
+			{
+				encode: codecBase62Encode,
+				decode: codecBase62Decode,
+				padChar: "0",
+			},
+		] as const
 
+		for (const { encode, decode, padChar } of pairs) {
 			assert.equal(
-				encodeTool.inputSchema.safeParse({ input: exact512Bytes }).success,
+				encode.input.safeParse({ input: exact512Bytes }).success,
 				true,
 			)
 			assert.equal(
-				encodeTool.inputSchema.safeParse({ input: over512Ascii }).success,
+				encode.input.safeParse({ input: over512Ascii }).success,
 				false,
 			)
 			assert.equal(
-				encodeTool.inputSchema.safeParse({ input: over512Utf8 }).success,
+				encode.input.safeParse({ input: over512Utf8 }).success,
 				false,
 			)
 
-			const encoded = (await runTool(`codec/${algo}/encode`, {
-				input: exact512Bytes,
-			})) as string
-			assert.equal(
-				await runTool(`codec/${algo}/decode`, { input: encoded }),
-				exact512Bytes,
-			)
+			const encoded = (await run(encode, { input: exact512Bytes })) as string
+			assert.equal(await run(decode, { input: encoded }), exact512Bytes)
 
-			const maxChars = (algo === "base58" ? "1" : "0").repeat(1024)
-			const overChars = (algo === "base58" ? "1" : "0").repeat(1025)
-			assert.equal(
-				decodeTool.inputSchema.safeParse({ input: maxChars }).success,
-				true,
-			)
-			assert.equal(
-				decodeTool.inputSchema.safeParse({ input: overChars }).success,
-				false,
-			)
+			const maxChars = padChar.repeat(1024)
+			const overChars = padChar.repeat(1025)
+			assert.equal(decode.input.safeParse({ input: maxChars }).success, true)
+			assert.equal(decode.input.safeParse({ input: overChars }).success, false)
 		}
 	})
 })
 
 describe("id tools", () => {
 	it("generates valid UUID v4 and RFC 9562 v7 batches", async () => {
-		const v4Out = (await runTool("id/uuid", {
+		const v4Out = (await run(idUuid, {
 			version: "v4",
 			count: 3,
 		})) as string
@@ -259,7 +264,7 @@ describe("id tools", () => {
 			)
 		}
 
-		const v7Out = (await runTool("id/uuid", {
+		const v7Out = (await run(idUuid, {
 			version: "v7",
 			count: 2,
 		})) as string
@@ -272,7 +277,7 @@ describe("id tools", () => {
 	})
 
 	it("generates random strings matching length, charset, and count", async () => {
-		const hex = (await runTool("id/random", {
+		const hex = (await run(idRandom, {
 			length: 32,
 			charset: "hex",
 			count: 2,
@@ -287,13 +292,13 @@ describe("id tools", () => {
 
 describe("time tools", () => {
 	it("formats current time and converts batches across time zones and DST", async () => {
-		const nowIso = (await runTool("time/now", {
+		const nowIso = (await run(timeNow, {
 			format: "iso",
 			tz: "UTC",
 		})) as string
 		assert.match(nowIso, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
 
-		const batch = (await runTool("time/convert", {
+		const batch = (await run(timeConvert, {
 			input: "1700000000\n1700000000000",
 			from: "auto",
 			to: "iso",
@@ -305,7 +310,7 @@ describe("time tools", () => {
 		)
 
 		// Summer EDT (-04:00) vs Winter EST (-05:00) in America/New_York
-		const dstSummer = await runTool("time/convert", {
+		const dstSummer = await run(timeConvert, {
 			input: "2026-07-15 12:00:00",
 			from: "yyyy-MM-dd HH:mm:ss",
 			to: "unix",
@@ -314,21 +319,21 @@ describe("time tools", () => {
 		assert.equal(dstSummer, String(Date.parse("2026-07-15T16:00:00Z") / 1000))
 
 		await assert.rejects(
-			() => runTool("time/now", { tz: "Mars/Olympus" }),
+			() => run(timeNow, { tz: "Mars/Olympus" }),
 			ToolInputError,
 		)
 		await assert.rejects(
-			() => runTool("time/convert", { input: "   \n  " }),
+			() => run(timeConvert, { input: "   \n  " }),
 			ToolInputError,
 		)
 		await assert.rejects(
-			() => runTool("time/convert", { input: "not-a-date" }),
+			() => run(timeConvert, { input: "not-a-date" }),
 			ToolInputError,
 		)
 	})
 
 	it("computes positive, negative, and zero durations", async () => {
-		const neg = (await runTool("time/diff", {
+		const neg = (await run(timeDiff, {
 			from: "2026-01-02T00:00:00Z",
 			to: "2026-01-01T23:00:00Z",
 		})) as { ms: number; breakdown: { sign: number; hours: number } }
@@ -340,7 +345,7 @@ describe("time tools", () => {
 
 describe("text tools", () => {
 	it("computes set operations, joins, case styles, and stats", async () => {
-		const onlyA = await runTool("text/set", {
+		const onlyA = await run(textSet, {
 			a: [" x ", "y", ""],
 			b: "y\nz",
 			op: "onlyA",
@@ -350,7 +355,7 @@ describe("text tools", () => {
 		assert.deepEqual(onlyA, { op: "onlyA", items: ["x"], count: 1 })
 
 		assert.equal(
-			await runTool("text/join", {
+			await run(textJoin, {
 				input: "a\n\nb",
 				separator: " | ",
 				quote: '"',
@@ -359,21 +364,21 @@ describe("text tools", () => {
 		)
 
 		assert.equal(
-			await runTool("text/case", {
+			await run(textCase, {
 				input: "XMLHttpRequest\nHTTP2Server\nhello_world",
 				to: "camel",
 			}),
 			"xmlHttpRequest\nhttp2Server\nhelloWorld",
 		)
 		assert.equal(
-			await runTool("text/case", {
+			await run(textCase, {
 				input: "getUserID",
 				to: "constant",
 			}),
 			"GET_USER_ID",
 		)
 
-		assert.deepEqual(await runTool("text/stats", { input: "" }), {
+		assert.deepEqual(await run(textStats, { input: "" }), {
 			chars: 0,
 			codeUnits: 0,
 			bytes: 0,
@@ -385,14 +390,14 @@ describe("text tools", () => {
 
 describe("dev tools", () => {
 	it("formats JSON with sortKeys and decodes JWTs", async () => {
-		const formatted = await runTool("json/format", {
+		const formatted = await run(jsonFormat, {
 			input: '{"z":1,"a":[{"d":4,"b":2}]}',
 			indent: 0,
 			sortKeys: true,
 		})
 		assert.equal(formatted, '{"a":[{"b":2,"d":4}],"z":1}')
 		await assert.rejects(
-			() => runTool("json/format", { input: "{bad}" }),
+			() => run(jsonFormat, { input: "{bad}" }),
 			ToolInputError,
 		)
 
@@ -402,26 +407,26 @@ describe("dev tools", () => {
 		const payload = Buffer.from(
 			JSON.stringify({ sub: "u1", exp: 1000 }),
 		).toString("base64url")
-		const decoded = (await runTool("jwt/decode", {
+		const decoded = (await run(jwtDecode, {
 			input: `Bearer ${header}.${payload}.sig`,
 		})) as { expired: boolean; expiresAt: string }
 		assert.equal(decoded.expired, true)
 		assert.equal(decoded.expiresAt, "1970-01-01T00:16:40.000Z")
 
 		await assert.rejects(
-			() => runTool("jwt/decode", { input: "only.two" }),
+			() => run(jwtDecode, { input: "only.two" }),
 			ToolInputError,
 		)
 	})
 
 	it("parses URLs safely and converts URL patterns to regex", async () => {
-		const parsedUrl = (await runTool("url/parse", {
+		const parsedUrl = (await run(urlParse, {
 			input: "https://user:pw@example.com:8080/p?__proto__=x&a=1&a=2#h",
 		})) as { port: string; query: Record<string, unknown> }
 		assert.equal(parsedUrl.port, "8080")
 		assert.deepEqual(parsedUrl.query.a, ["1", "2"])
 
-		const rx = (await runTool("url/to-regex", {
+		const rx = (await run(urlToRegex, {
 			input: "https://example.com:8080/api/**/users/:id/*",
 			anchor: true,
 		})) as string
