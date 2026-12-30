@@ -11,7 +11,6 @@ export default defineConfig({
 			start: {
 				middleware: "./src/middleware.ts",
 				renderMode: "async",
-				nodeServer: true,
 			},
 		}),
 	],
